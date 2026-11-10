@@ -18,5 +18,6 @@ The installer no longer runs the add-on setup wizard or opens LAN firewall rules
 
 - Frontend TypeScript and production build: passed.
 - Python chat, provider setup, and wake-policy tests: 43 passed, using local HTTP fixtures and fake test credentials.
+- Browser chat flow through the actual Python worker and a local fixture provider: passed (11 checks). The native bridge was stubbed for these checks.
 - Live Groq access: not tested; no consumer API key supplied.
 - Native compilation, installed UI, microphone commands, and signed distribution: not verified.

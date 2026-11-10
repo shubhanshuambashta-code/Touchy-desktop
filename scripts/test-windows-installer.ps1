@@ -17,8 +17,26 @@ $Python = Join-Path $Destination 'python_runtime\Python313\python.exe'
 if ($LASTEXITCODE -ne 0) { throw 'Bundled Python dependency check failed.' }
 $Status = '{"action":"status"}' | & $Python (Join-Path $Destination 'python\touchy_chat.py') | ConvertFrom-Json
 if (!$Status.ok -or $Status.provider -ne 'Groq' -or $Status.configured) { throw 'Fresh-install chat configuration is incorrect.' }
+# Verify the installed executable can open its native chat window on this runner.
+# No API key is supplied, so this does not establish live Groq access.
+$env:TOUCHY_WAKE_ENABLED = '0'
+$env:BLINKY_BACKGROUND_SERVER = '0'
+$NativeProcess = Start-Process -FilePath (Join-Path $Destination 'touchy.exe') -WorkingDirectory $Destination -WindowStyle Hidden -PassThru -RedirectStandardError (Join-Path $env:RUNNER_TEMP 'touchy-native-stderr.txt') -RedirectStandardOutput (Join-Path $env:RUNNER_TEMP 'touchy-native-stdout.txt')
+$NativeWindowVerified = $false
+try {
+  for ($Attempt = 0; $Attempt -lt 20; $Attempt++) {
+    Start-Sleep -Seconds 1
+    $NativeProcess.Refresh()
+    if ($NativeProcess.HasExited) { throw "Installed Touchy exited during startup ($($NativeProcess.ExitCode))." }
+    if ($NativeProcess.MainWindowTitle -eq 'Touchy Chat') { $NativeWindowVerified = $true; break }
+  }
+  if (!$NativeWindowVerified) { throw 'Installed Touchy did not open its native chat window.' }
+} finally {
+  $NativeProcess.Refresh()
+  if (!$NativeProcess.HasExited) { & taskkill.exe /PID $NativeProcess.Id /T /F | Out-Null }
+}
 $Signature = Get-AuthenticodeSignature -LiteralPath $Installer.FullName
-$Report = @{ installer=$Installer.Name; sha256=(Get-FileHash -LiteralPath $Installer.FullName -Algorithm SHA256).Hash; installedFilesVerified=$true; bundledPythonVerified=$true; chatStatusVerified=$true; signature=$Signature.Status.ToString(); liveGroqChatVerified=$false; nativeUiVerified=$false; smartAppControlCompatibleVerified=$false }
+$Report = @{ installer=$Installer.Name; sha256=(Get-FileHash -LiteralPath $Installer.FullName -Algorithm SHA256).Hash; installedFilesVerified=$true; bundledPythonVerified=$true; chatStatusVerified=$true; nativeWindowVerified=$NativeWindowVerified; signature=$Signature.Status.ToString(); liveGroqChatVerified=$false; nativeChatIpcVerified=$false; smartAppControlCompatibleVerified=$false }
 $Report | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Installer.Directory.FullName 'installer-check.json') -Encoding utf8
 $Uninstall = Join-Path $Destination 'uninstall.exe'
 if (Test-Path -LiteralPath $Uninstall) { Start-Process -FilePath $Uninstall -ArgumentList '/S' -WindowStyle Hidden -Wait | Out-Null }
