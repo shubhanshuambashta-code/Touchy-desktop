@@ -1,0 +1,32 @@
+{
+  "bundle": {
+    "targets": [
+      "deb",
+      "appimage"
+    ],
+    "resources": {
+      "../../common/python/": "common/python/",
+      "../../common/aicut/": "common/aicut/",
+      "../../python/": "python/",
+      "../../common/whatsapp_backend/": "common/whatsapp_backend/",
+      "../../common/docker-compose.yml": "common/docker-compose.yml",
+      "../../common/searxng/": "common/searxng/",
+      "../../linux/requirements.txt": "linux/requirements.txt",
+      "../../linux/python/": "linux/python/",
+      "../../target/release/blinky-daemon": "bin/blinky-daemon"
+    },
+    "linux": {
+      "deb": {
+        "depends": [
+          "libwebkit2gtk-4.1-0",
+          "libayatana-appindicator3-1",
+          "python3",
+          "python3-venv",
+          "tesseract-ocr",
+          "xdotool",
+          "wmctrl"
+        ]
+      }
+    }
+  }
+}
