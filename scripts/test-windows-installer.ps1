@@ -33,11 +33,26 @@ try {
   if (!$NativeWindowVerified) { throw 'Installed Touchy did not open its native chat window.' }
 } finally {
   $NativeProcess.Refresh()
-  if (!$NativeProcess.HasExited) { & taskkill.exe /PID $NativeProcess.Id /T /F | Out-Null }
+  if (!$NativeProcess.HasExited) {
+    # WebView2's protected helper processes can reject taskkill /T even after
+    # Touchy itself exits. Check our app separately; do not report a passed
+    # installation as failed solely because a runner-owned helper remains.
+    & taskkill.exe /PID $NativeProcess.Id /T /F 2>$null | Out-Null
+    $TreeCleanupExitCode = $LASTEXITCODE
+    $NativeProcess.Refresh()
+    if (!$NativeProcess.HasExited) { Stop-Process -Id $NativeProcess.Id -Force -ErrorAction Stop }
+    if ($TreeCleanupExitCode -ne 0) { Write-Warning 'A WebView2 helper rejected tree cleanup; the isolated runner will clean its remaining child processes.' }
+  }
 }
 $Signature = Get-AuthenticodeSignature -LiteralPath $Installer.FullName
 $Report = @{ installer=$Installer.Name; sha256=(Get-FileHash -LiteralPath $Installer.FullName -Algorithm SHA256).Hash; installedFilesVerified=$true; bundledPythonVerified=$true; chatStatusVerified=$true; nativeWindowVerified=$NativeWindowVerified; signature=$Signature.Status.ToString(); liveGroqChatVerified=$false; nativeChatIpcVerified=$false; smartAppControlCompatibleVerified=$false }
 $Report | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Installer.Directory.FullName 'installer-check.json') -Encoding utf8
 $Uninstall = Join-Path $Destination 'uninstall.exe'
-if (Test-Path -LiteralPath $Uninstall) { Start-Process -FilePath $Uninstall -ArgumentList '/S' -WindowStyle Hidden -Wait | Out-Null }
-Write-Host 'Installer extraction, bundled runtime, and unconfigured Groq chat checks passed. Native UI and live Groq access remain separate checks.'
+if (Test-Path -LiteralPath $Uninstall) {
+  $UninstallProcess = Start-Process -FilePath $Uninstall -ArgumentList '/S' -WindowStyle Hidden -Wait -PassThru
+  if ($UninstallProcess.ExitCode -ne 0) { throw "Test-copy uninstall failed ($($UninstallProcess.ExitCode))." }
+}
+Write-Host 'Installer extraction, bundled runtime, chat status, and native chat-window launch checks passed. Live Groq access and native chat IPC remain separate checks.'
+# The final PowerShell result must reflect the assertions above, not taskkill's
+# nonfatal child-helper exit code.
+exit 0

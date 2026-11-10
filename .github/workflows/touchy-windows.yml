@@ -52,11 +52,12 @@ jobs:
         shell: pwsh
         run: ./scripts/test-windows-installer.ps1
       - uses: actions/upload-artifact@v5
+        if: always()
         with:
           name: Touchy-Windows-x64-unsigned-test-installer
           path: |
             target/release/bundle/nsis/*-setup.exe
             target/release/bundle/nsis/installer-check.json
-          if-no-files-found: error
-          retention-days: 1
+          if-no-files-found: warn
+          retention-days: 7
           compression-level: 0
