@@ -32,28 +32,6 @@ def get_wifi_credentials() -> tuple[str, str]:
     ssid = env.get("ESP32_WIFI_SSID") or os.environ.get("ESP32_WIFI_SSID")
     password = env.get("ESP32_WIFI_PASSWORD") or os.environ.get("ESP32_WIFI_PASSWORD")
 
-    # If missing in .env, attempt to detect from local Windows Wi-Fi profile
-    if not ssid and sys.platform == "win32":
-        try:
-            out = subprocess.check_output(["netsh", "wlan", "show", "interfaces"], text=True)
-            m = re.search(r"^\s*SSID\s*:\s*(.+)$", out, re.MULTILINE)
-            if m:
-                detected_ssid = m.group(1).strip()
-                # If connected to 5G, check for 2.4G equivalent
-                if detected_ssid.endswith("_5G"):
-                    base_ssid = detected_ssid[:-3]
-                    ssid = base_ssid
-                else:
-                    ssid = detected_ssid
-
-                # Query password
-                p_out = subprocess.check_output(["netsh", "wlan", "show", "profile", f"name={ssid}", "key=clear"], text=True)
-                km = re.search(r"Key Content\s*:\s*(.+)$", p_out)
-                if km:
-                    password = km.group(1).strip()
-        except Exception:
-            pass
-
     return ssid or "YOUR_WIFI_SSID", password or "YOUR_WIFI_PASSWORD"
 
 
